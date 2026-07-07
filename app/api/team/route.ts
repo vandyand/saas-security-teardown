@@ -2,15 +2,11 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getUser } from "@/lib/auth";
 
-// GET /api/team — the "Team" page every member can see. Renders each teammate's
-// name and role.
+// GET /api/team — the "Team" page every member can see.
 //
-// VULN #8 — PII over-exposure. The UI only shows name + role, but the query is
-// `select("*")` and the handler returns the raw rows. The JSON therefore leaks
-// `ssn_last4`, `internal_notes`, and everyone's `email` — fields the client
-// never renders but that are one devtools tab away. Return only what the caller
-// needs; never `select("*")` a table with sensitive columns and hand it to the
-// browser.
+// FIX (#8): select ONLY the columns the UI renders. `ssn_last4` and
+// `internal_notes` never leave the database. Combined with the #3 fix
+// (profiles are now org-scoped), this returns just your own team's names/roles.
 export async function GET(req: Request) {
   const user = await getUser(req);
   if (!user) {
@@ -27,7 +23,8 @@ export async function GET(req: Request) {
     },
   );
 
-  // select("*") -> ships ssn_last4 and internal_notes to the client.
-  const { data: team } = await supabase.from("profiles").select("*");
+  const { data: team } = await supabase
+    .from("profiles")
+    .select("id, full_name, role");
   return NextResponse.json({ team });
 }

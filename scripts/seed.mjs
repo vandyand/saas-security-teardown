@@ -35,7 +35,7 @@ async function main() {
   // --- Storage bucket: PUBLIC (VULN #7) ---------------------------------
   await admin.storage.deleteBucket("documents").catch(() => {});
   const { error: bucketErr } = await admin.storage.createBucket("documents", {
-    public: true, // <- world-readable by URL. The vuln.
+    public: false, // FIX (#7): private bucket. Serve files via short-lived signed URLs.
   });
   if (bucketErr && !/already exists/i.test(bucketErr.message)) {
     throw new Error(`createBucket: ${bucketErr.message}`);

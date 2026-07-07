@@ -1,20 +1,14 @@
 import { NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@supabase/supabase-js";
 import { getUser } from "@/lib/auth";
 
-// PATCH /api/profile — let a user edit their own profile (name, etc.).
+// PATCH /api/profile — let a user edit their own profile.
 //
-// VULN #6 — no server-side input validation. The handler trusts whatever the
-// client sends and writes it straight through with the service-role client.
-// The UI form only exposes `full_name`, so "it works" in testing — but the
-// endpoint happily accepts `role` and `org_id` too:
-//
-//   * send `{"role":"admin"}`  -> privilege escalation
-//   * send `{"org_id":"<other firm>"}` -> move yourself into another tenant
-//
-// Classic mass-assignment: the server must decide what a user may change, never
-// the client.
-const CLIENT_EDITABLE = ["full_name", "role", "org_id", "email"] as const;
+// FIX (#6): the server decides what may change — a strict allowlist of exactly
+// one field. `role` and `org_id` are ignored no matter what the client sends.
+// It also uses the caller's own token (not the service-role client), so the
+// row-level UPDATE policy (`id = auth.uid()`) is a second line of defense.
+const ALLOWED_FIELDS = ["full_name"] as const;
 
 export async function PATCH(req: Request) {
   const user = await getUser(req);
@@ -24,12 +18,24 @@ export async function PATCH(req: Request) {
 
   const body = await req.json();
   const patch: Record<string, unknown> = {};
-  for (const key of CLIENT_EDITABLE) {
+  for (const key of ALLOWED_FIELDS) {
     if (key in body) patch[key] = body[key];
   }
+  if (Object.keys(patch).length === 0) {
+    return NextResponse.json({ error: "no editable fields" }, { status: 400 });
+  }
 
-  const admin = createAdminClient();
-  const { data, error } = await admin
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      global: {
+        headers: { Authorization: req.headers.get("authorization") ?? "" },
+      },
+    },
+  );
+
+  const { data, error } = await supabase
     .from("profiles")
     .update(patch)
     .eq("id", user.id)
