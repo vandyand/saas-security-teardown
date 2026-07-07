@@ -1,0 +1,31 @@
+{
+  "name": "saas-security-teardown",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A deliberately-vulnerable multi-tenant SaaS, then a senior-engineer security teardown. See the fixed branch for the patches.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "db:reset": "supabase db reset",
+    "db:seed": "node --env-file=.env.local scripts/seed.mjs",
+    "exploit": "node --env-file=.env.local exploits/run-all.mjs",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@supabase/ssr": "^0.5.2",
+    "@supabase/supabase-js": "^2.47.10",
+    "next": "15.1.6",
+    "react": "19.0.0",
+    "react-dom": "19.0.0",
+    "ws": "^8.21.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "@types/react": "^19.0.7",
+    "@types/react-dom": "^19.0.3",
+    "typescript": "^5.7.3",
+    "vitest": "^2.1.8"
+  }
+}
